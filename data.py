@@ -1,4 +1,5 @@
 import os
+import random
 import urllib.request
 
 import torch
@@ -30,27 +31,36 @@ def decode(ids, itos):
     return "".join(itos[i] for i in ids)
 
 
-def split_by_speaker(text, n_clients=10, test_fraction=0.1):
-    lines = text.split("\n")
-    by_speaker = {}
-    speaker = None
-    for line in lines:
-        if line.endswith(":"):
-            speaker = line[:-1]
-        elif speaker and line:
-            by_speaker.setdefault(speaker, []).append(line + "\n")
-    names = sorted(by_speaker, key=lambda n: len(by_speaker[n]), reverse=True)[:n_clients]
+def split_speeches(text):
+    speeches = []
+    for block in text.split("\n\n"):
+        name = block.split("\n")[0]
+        if name.endswith(":"):
+            speeches.append((name[:-1], block + "\n\n"))
+    return speeches
+
+
+def split_by_speaker(text, n_clients=10, test_fraction=0.1, seed=0):
+    speeches = split_speeches(text)
+
+    sizes = {}
+    for name, speech in speeches:
+        sizes[name] = sizes.get(name, 0) + len(speech)
+    names = sorted(sizes, key=sizes.get, reverse=True)[:n_clients]
     print("top speakers:", names)
 
-    client_lines = []
-    test_lines = []
+    rng = random.Random(seed)
+    client_speeches = []
+    test_speeches = []
     for name in names:
-        own = by_speaker[name]
+        own = [speech for speaker, speech in speeches if speaker == name]
+        rng.shuffle(own)
         n_test = int(len(own) * test_fraction)
-        test_lines += own[-n_test:]
-        client_lines.append(own[:-n_test])
-        print(name, len(own), "lines")
-    return names, client_lines, test_lines
+        # test_speeches += own[-n_test:]
+        test_speeches += own[:n_test]
+        client_speeches.append(own[n_test:])
+
+    return names, client_speeches, test_speeches
 
 
 def get_batch(data, batch_size, block_size, device):
@@ -65,4 +75,4 @@ if __name__ == "__main__":
     stoi, itos = build_vocab(text)
     print(len(text), "characters,", len(stoi), "unique")
     names, clients, test = split_by_speaker(text)
-    print("".join(clients[0][:10]))
+    print(clients[0][0])
