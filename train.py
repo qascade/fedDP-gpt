@@ -4,12 +4,16 @@ import torch.nn.functional as F
 from data import build_vocab, encode, get_batch, load_text
 from model import GPT
 
-BATCH_SIZE = 64
-BLOCK_SIZE = 256
+BATCH_SIZE = 32
+BLOCK_SIZE = 64
 
 
 def get_device():
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
 
 
 def train_steps(model, data, steps, lr, device):
@@ -43,5 +47,5 @@ if __name__ == "__main__":
     device = get_device()
     model = GPT(len(stoi)).to(device)
     print("before", evaluate(model, data, device))
-    train_steps(model, data, 500, 3e-4, device)
+    train_steps(model, data, 500, 3e-3, device)
     print("after", evaluate(model, data, device))
