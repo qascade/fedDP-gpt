@@ -3,14 +3,17 @@ import copy
 from train import evaluate, train_steps
 
 
-def average(states):
+def average(states, sizes):
+    total = sum(sizes)
     avg = {}
     for key in states[0]:
-        avg[key] = sum(state[key] for state in states) / len(states)
+        # avg[key] = sum(state[key] for state in states) / len(states)
+        avg[key] = sum(state[key] * (size / total) for state, size in zip(states, sizes))
     return avg
 
 
 def run_federated(global_model, client_data, test_data, rounds, local_steps, lr, device):
+    sizes = [len(data) for data in client_data]
     history = []
     for r in range(rounds):
         client_models = []
@@ -21,7 +24,7 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
             client_models.append(model)
 
         states = [model.state_dict() for model in client_models]
-        global_model.load_state_dict(average(states))
+        global_model.load_state_dict(average(states, sizes))
         norm = sum(p.norm() ** 2 for p in global_model.parameters()) ** 0.5
         print("  global param norm", norm.item())
 
