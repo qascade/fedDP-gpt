@@ -63,6 +63,23 @@ def split_by_speaker(text, n_clients=10, test_fraction=0.1, seed=0):
     return names, client_speeches, test_speeches
 
 
+def split_evenly(client_speeches, seed=0):
+    # Same pile sizes as the speaker split, but every pile is a random mix of speakers.
+    pool = [speech for speeches in client_speeches for speech in speeches]
+    random.Random(seed).shuffle(pool)
+    targets = [sum(len(s) for s in speeches) for speeches in client_speeches]
+
+    piles = [[] for _ in targets]
+    sizes = [0 for _ in targets]
+    k = 0
+    for speech in pool:
+        if sizes[k] >= targets[k] and k < len(piles) - 1:
+            k += 1
+        piles[k].append(speech)
+        sizes[k] += len(speech)
+    return piles
+
+
 def get_batch(data, batch_size, block_size, device):
     starts = torch.randint(len(data) - block_size - 1, (batch_size,))
     x = torch.stack([data[i:i + block_size] for i in starts])

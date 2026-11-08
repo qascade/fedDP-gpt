@@ -1,8 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from data import build_vocab, encode, get_batch, load_text
-from model import GPT
+from data import get_batch
 
 BATCH_SIZE = 32
 BLOCK_SIZE = 64
@@ -45,13 +44,3 @@ def evaluate(model, data, device):
             total += F.cross_entropy(logits.reshape(-1, logits.shape[-1]), targets.reshape(-1), reduction="sum").item()
     return total / (n * BLOCK_SIZE)
 
-
-if __name__ == "__main__":
-    text = load_text()
-    stoi, itos = build_vocab(text)
-    data = encode(text, stoi)
-    device = get_device()
-    model = GPT(len(stoi)).to(device)
-    print("before", evaluate(model, data, device))
-    train_steps(model, data, 500, 3e-3, device)
-    print("after", evaluate(model, data, device))
