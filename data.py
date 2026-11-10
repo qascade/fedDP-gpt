@@ -60,7 +60,8 @@ def split_by_speaker(text, n_clients=10, test_fraction=0.1, seed=0):
         test_speeches += own[:n_test]
         client_speeches.append(own[n_test:])
 
-    return names, client_speeches, test_speeches
+    server_speeches = [speech for speaker, speech in speeches if speaker not in names]
+    return names, client_speeches, test_speeches, server_speeches
 
 
 def split_evenly(client_speeches, seed=0):
@@ -91,5 +92,6 @@ if __name__ == "__main__":
     text = load_text()
     stoi, itos = build_vocab(text)
     print(len(text), "characters,", len(stoi), "unique")
-    names, clients, test = split_by_speaker(text)
+    names, clients, test, server = split_by_speaker(text)
     print(clients[0][0])
+    print(len(server), "server speeches")

@@ -25,12 +25,13 @@ start = time.time()
 
 text = load_text()
 stoi, itos = build_vocab(text)
-names, client_speeches, test_speeches = split_by_speaker(text)
+names, client_speeches, test_speeches, server_speeches = split_by_speaker(text)
 if args.split == "even":
     client_speeches = split_evenly(client_speeches)
 
 client_data = [encode("".join(speeches), stoi) for speeches in client_speeches]
 test_data = encode("".join(test_speeches), stoi)
+server_data = encode("".join(server_speeches), stoi)
 
 torch.manual_seed(args.seed)
 model = GPT(len(stoi)).to(device)
