@@ -11,11 +11,14 @@ from model import GPT
 from train import evaluate, get_device, train_steps
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--method", choices=["central", "local", "fedavg"], required=True)
+parser.add_argument("--method", choices=["central", "local", "fedavg", "feddf"], required=True)
 parser.add_argument("--split", choices=["speaker", "even"], default="speaker")
 parser.add_argument("--rounds", type=int, default=30)
 parser.add_argument("--local-steps", type=int, default=50)
 parser.add_argument("--lr", type=float, default=3e-3)
+parser.add_argument("--distill-steps", type=int, default=100)
+parser.add_argument("--distill-lr", type=float, default=1e-3)
+parser.add_argument("--temperature", type=float, default=2.0)
 parser.add_argument("--seed", type=int, default=0)
 args = parser.parse_args()
 
@@ -53,7 +56,9 @@ elif args.method == "local":
         print(f"round {r + 1:2d}  test loss {history[-1]:.4f}")
 
 else:
-    history = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device)
+    distill_steps = args.distill_steps if args.method == "feddf" else 0
+    history = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device,
+                            server_data, distill_steps, args.distill_lr, args.temperature)
 
 torch.manual_seed(0)
 prompt = encode("ROMEO:\n", stoi).unsqueeze(0).to(device)
@@ -68,6 +73,7 @@ result = {
     "clients": names,
     "client_sizes": [len(d) for d in client_data],
     "test_size": len(test_data),
+    "server_size": len(server_data),
     "history": history,
     "final_loss": history[-1],
     "minutes": round((time.time() - start) / 60, 2),
