@@ -18,15 +18,13 @@ def get_device():
 def train_steps(model, data, steps, lr, device):
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
     model.train()
-    for step in range(steps):
+    for _ in range(steps):
         x, y = get_batch(data, BATCH_SIZE, BLOCK_SIZE, device)
         logits = model(x)
         loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1))
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        if step % 100 == 0:
-            print(f"step {step} loss {loss.item():.4f}")
     return loss.item()
 
 

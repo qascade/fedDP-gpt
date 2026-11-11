@@ -47,7 +47,6 @@ def split_by_speaker(text, n_clients=10, test_fraction=0.1, seed=0):
     for name, speech in speeches:
         sizes[name] = sizes.get(name, 0) + len(speech)
     names = sorted(sizes, key=sizes.get, reverse=True)[:n_clients]
-    print("top speakers:", names)
 
     rng = random.Random(seed)
     client_speeches = []
@@ -56,7 +55,6 @@ def split_by_speaker(text, n_clients=10, test_fraction=0.1, seed=0):
         own = [speech for speaker, speech in speeches if speaker == name]
         rng.shuffle(own)
         n_test = int(len(own) * test_fraction)
-        # test_speeches += own[-n_test:]
         test_speeches += own[:n_test]
         client_speeches.append(own[n_test:])
 
@@ -86,12 +84,3 @@ def get_batch(data, batch_size, block_size, device):
     x = torch.stack([data[i:i + block_size] for i in starts])
     y = torch.stack([data[i + 1:i + block_size + 1] for i in starts])
     return x.to(device), y.to(device)
-
-
-if __name__ == "__main__":
-    text = load_text()
-    stoi, itos = build_vocab(text)
-    print(len(text), "characters,", len(stoi), "unique")
-    names, clients, test, server = split_by_speaker(text)
-    print(clients[0][0])
-    print(len(server), "server speeches")
