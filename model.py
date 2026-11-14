@@ -65,7 +65,9 @@ class GPT(nn.Module):
 
     def forward(self, idx):
         B, T = idx.shape
-        x = self.token_emb(idx) + self.pos_emb(torch.arange(T, device=idx.device))
+        # One row of positions per example, so every layer sees the batch first (Opacus needs this for DP-SGD).
+        positions = torch.arange(T, device=idx.device).expand(B, T)
+        x = self.token_emb(idx) + self.pos_emb(positions)
         x = self.blocks(x)
         x = self.ln_f(x)
         return self.head(x)
