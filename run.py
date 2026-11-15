@@ -23,10 +23,13 @@ parser.add_argument("--distill-steps", type=int, default=100)
 parser.add_argument("--distill-lr", type=float, default=1e-3)
 parser.add_argument("--temperature", type=float, default=2.0)
 parser.add_argument("--seed", type=int, default=0)
+parser.add_argument("--dropout", type=float, default=0.0)
 parser.add_argument("--epsilon", type=float, default=0.0)
 args = parser.parse_args()
 
 name = f"{args.method}_{args.split}_seed{args.seed}"
+if args.dropout > 0:
+    name += f"_dropout{args.dropout}"
 if args.epsilon > 0:
     name += f"_rounds{args.rounds}_steps{args.local_steps}_eps{args.epsilon}"
 device = get_device()
@@ -43,7 +46,7 @@ test_data = encode("".join(test_speeches), stoi)
 server_data = encode("".join(server_speeches), stoi)
 
 torch.manual_seed(args.seed)
-model = GPT(len(stoi)).to(device)
+model = GPT(len(stoi), dropout=args.dropout).to(device)
 print(f"{name}  device {device}  parameters {sum(p.numel() for p in model.parameters()):,}")
 print(f"untrained test loss {evaluate(model, test_data, device):.4f}")
 
