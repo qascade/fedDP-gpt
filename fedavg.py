@@ -1,5 +1,6 @@
 import copy
 
+from dp import dp_train_steps
 from feddf import distill
 from train import evaluate, train_steps
 
@@ -13,14 +14,18 @@ def average(states, sizes):
 
 
 def run_federated(global_model, client_data, test_data, rounds, local_steps, lr, device,
-                  server_data=None, distill_steps=0, distill_lr=1e-3, temperature=2.0):
+                  server_data=None, distill_steps=0, distill_lr=1e-3, temperature=2.0,
+                  client_windows=None, noises=None):
     sizes = [len(data) for data in client_data]
     history = []
     for r in range(rounds):
         client_models = []
         for k, data in enumerate(client_data):
             model = copy.deepcopy(global_model)
-            train_steps(model, data, local_steps, lr, device)
+            if noises is None:
+                train_steps(model, data, local_steps, lr, device)
+            else:
+                dp_train_steps(model, client_windows[k], local_steps, lr, noises[k], device)
             client_models.append(model)
 
         states = [model.state_dict() for model in client_models]
