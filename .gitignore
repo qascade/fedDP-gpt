@@ -1,5 +1,6 @@
 .venv/
 data/
+checkpoints/
 results/
 logs/
 __pycache__/

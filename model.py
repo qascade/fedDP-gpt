@@ -9,7 +9,7 @@ class Head(nn.Module):
         self.query = nn.Linear(n_embd, head_size, bias=False)
         self.key = nn.Linear(n_embd, head_size, bias=False)
         self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.register_buffer("mask", torch.tril(torch.ones(block_size, block_size)))
+        self.register_buffer("mask", torch.tril(torch.ones(block_size, block_size)), persistent=False)
 
     def forward(self, x):
         T = x.shape[1]

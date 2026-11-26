@@ -18,6 +18,8 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
                   client_windows=None, noises=None):
     sizes = [len(data) for data in client_data]
     history = []
+    best_state = None
+
     for r in range(rounds):
         client_models = []
         for k, data in enumerate(client_data):
@@ -36,5 +38,8 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
 
         loss = evaluate(global_model, test_data, device)
         history.append(loss)
-        print(f"round {r + 1:2d}  test loss {loss:.4f}")
-    return history
+        if loss == min(history):
+            best_state = copy.deepcopy(global_model.state_dict())
+        print(f"round {r + 1:2d}  test loss {loss:.4f}", flush=True)
+
+    return history, best_state

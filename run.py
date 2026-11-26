@@ -1,4 +1,5 @@
 import argparse
+import copy
 import json
 import os
 import time
@@ -51,18 +52,23 @@ print(f"{name}  device {device}  parameters {sum(p.numel() for p in model.parame
 print(f"untrained test loss {evaluate(model, test_data, device):.4f}")
 
 history = []
+best_state = None
 if args.method == "central":
     pooled = torch.cat(client_data)
     for r in range(args.rounds):
         train_steps(model, pooled, args.local_steps * len(client_data), args.lr, device)
         history.append(evaluate(model, test_data, device))
-        print(f"round {r + 1:2d}  test loss {history[-1]:.4f}")
+        if history[-1] == min(history):
+            best_state = copy.deepcopy(model.state_dict())
+        print(f"round {r + 1:2d}  test loss {history[-1]:.4f}", flush=True)
 
 elif args.method == "local":
     for r in range(args.rounds):
         train_steps(model, client_data[0], args.local_steps, args.lr, device)
         history.append(evaluate(model, test_data, device))
-        print(f"round {r + 1:2d}  test loss {history[-1]:.4f}")
+        if history[-1] == min(history):
+            best_state = copy.deepcopy(model.state_dict())
+        print(f"round {r + 1:2d}  test loss {history[-1]:.4f}", flush=True)
 
 else:
     distill_steps = args.distill_steps if args.method == "feddf" else 0
@@ -75,7 +81,7 @@ else:
         epsilons = [epsilon_spent(len(w), total_steps, z) for w, z in zip(client_windows, noises)]
         print("noise multipliers", [round(z, 3) for z in noises])
         print("epsilon per client", [round(e, 3) for e in epsilons])
-    history = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device,
+    history, best_state = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device,
                             server_data, distill_steps, args.distill_lr, args.temperature,
                             client_windows, noises)
 
@@ -84,6 +90,11 @@ prompt = encode("ROMEO:\n", stoi).unsqueeze(0).to(device)
 model.eval()
 with torch.no_grad():
     sample = decode(model.generate(prompt, 400)[0].tolist(), itos)
+
+# Save the model from the round with the lowest test loss, which is what early stopping would keep.
+os.makedirs("checkpoints", exist_ok=True)
+torch.save(best_state, f"checkpoints/{name}.pt")
+torch.save(model.state_dict(), f"checkpoints/{name}_final.pt")
 
 os.makedirs("results", exist_ok=True)
 result = {
@@ -95,6 +106,7 @@ result = {
     "server_size": len(server_data),
     "history": history,
     "final_loss": history[-1],
+    "best_loss": min(history),
     "minutes": round((time.time() - start) / 60, 2),
     "sample": sample,
 }
