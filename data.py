@@ -11,7 +11,10 @@ PATH = "data/input.txt"
 def load_text():
     if not os.path.exists(PATH):
         os.makedirs("data", exist_ok=True)
-        urllib.request.urlretrieve(URL, PATH)
+        # Download under a temporary name and rename it, so a run never reads a half written file.
+        part = f"{PATH}.{os.getpid()}.part"
+        urllib.request.urlretrieve(URL, part)
+        os.replace(part, PATH)
     with open(PATH) as f:
         return f.read()
 

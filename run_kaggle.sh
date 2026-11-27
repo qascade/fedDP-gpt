@@ -4,6 +4,9 @@ mkdir -p logs
 if [ "$(nvidia-smi -L | wc -l)" -ge 2 ]; then G1=cuda:1; else G1=cuda:0; fi
 G0=cuda:0
 
+# Download the text once before the parallel streams start.
+python -c "import data; data.load_text()"
+
 run() {
     name=$1; shift
     python run.py "$@" > logs/$name.log 2>&1 && echo "finished $name" || echo "FAILED $name, see logs/$name.log"
