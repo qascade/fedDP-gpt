@@ -8,7 +8,7 @@ import torch
 
 import warnings
 
-from data import build_vocab, decode, encode, load_text, split_by_speaker, split_evenly
+from data import build_vocab, decode, encode, get_batch, load_text, split_by_speaker, split_evenly
 from dp import epsilon_spent, make_windows, noise_for_client
 from fedavg import run_federated
 from model import GPT
@@ -29,6 +29,7 @@ parser.add_argument("--device", default=None)
 parser.add_argument("--dropout", type=float, default=0.0)
 parser.add_argument("--epsilon", type=float, default=0.0)
 parser.add_argument("--resume", action="store_true", help="continue from the last finished round")
+parser.add_argument("--debug", action="store_true", help="print client sizes, batch shapes and per client losses")
 args = parser.parse_args()
 
 name = args.name or f"{args.method}_{args.split}_seed{args.seed}"
@@ -48,6 +49,13 @@ if args.split == "even":
 client_data = [encode("".join(speeches), stoi) for speeches in client_speeches]
 test_data = encode("".join(test_speeches), stoi)
 server_data = encode("".join(server_speeches), stoi)
+
+if args.debug:
+    for client_name, data in zip(names, client_data):
+        print(f"  {client_name:16s} {len(data):6d} characters")
+    print(f"  test {len(test_data)} characters, server {len(server_data)} characters")
+    x, y = get_batch(client_data[0], 32, 64, "cpu")
+    print(f"  one batch x {tuple(x.shape)} y {tuple(y.shape)}")
 
 torch.manual_seed(args.seed)
 model = GPT(len(stoi), dropout=args.dropout).to(device)
@@ -101,7 +109,7 @@ else:
     history, best_state = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device,
                             server_data, distill_steps, args.distill_lr, args.temperature,
                             client_windows, noises,
-                            start_round, history, best_state, resume_file)
+                            start_round, history, best_state, resume_file, args.debug)
 
 torch.manual_seed(0)
 prompt = encode("ROMEO:\n", stoi).unsqueeze(0).to(device)

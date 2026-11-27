@@ -16,7 +16,7 @@ def average(states, sizes):
 def run_federated(global_model, client_data, test_data, rounds, local_steps, lr, device,
                   server_data=None, distill_steps=0, distill_lr=1e-3, temperature=2.0,
                   client_windows=None, noises=None,
-                  start_round=0, history=None, best_state=None, resume_file=None):
+                  start_round=0, history=None, best_state=None, resume_file=None, debug=False):
     sizes = [len(data) for data in client_data]
     history = history or []
 
@@ -25,7 +25,9 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
         for k, data in enumerate(client_data):
             model = copy.deepcopy(global_model)
             if noises is None:
-                train_steps(model, data, local_steps, lr, device)
+                local_loss = train_steps(model, data, local_steps, lr, device)
+                if debug:
+                    print(f"  client {k} last local loss {local_loss:.3f}")
             else:
                 dp_train_steps(model, client_windows[k], local_steps, lr, noises[k], device)
             client_models.append(model)
@@ -34,7 +36,9 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
         global_model.load_state_dict(average(states, sizes))
 
         if distill_steps > 0:
-            distill(global_model, client_models, server_data, distill_steps, distill_lr, temperature, device)
+            kd_loss = distill(global_model, client_models, server_data, distill_steps, distill_lr, temperature, device)
+            if debug:
+                print(f"  distillation loss {kd_loss:.4f}")
 
         loss = evaluate(global_model, test_data, device)
         history.append(loss)
