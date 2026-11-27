@@ -24,16 +24,18 @@ parser.add_argument("--distill-steps", type=int, default=100)
 parser.add_argument("--distill-lr", type=float, default=1e-3)
 parser.add_argument("--temperature", type=float, default=2.0)
 parser.add_argument("--seed", type=int, default=0)
+parser.add_argument("--name", default=None)
+parser.add_argument("--device", default=None)
 parser.add_argument("--dropout", type=float, default=0.0)
 parser.add_argument("--epsilon", type=float, default=0.0)
 args = parser.parse_args()
 
-name = f"{args.method}_{args.split}_seed{args.seed}"
-if args.dropout > 0:
+name = args.name or f"{args.method}_{args.split}_seed{args.seed}"
+if args.dropout > 0 and not args.name:
     name += f"_dropout{args.dropout}"
-if args.epsilon > 0:
+if args.epsilon > 0 and not args.name:
     name += f"_rounds{args.rounds}_steps{args.local_steps}_eps{args.epsilon}"
-device = get_device()
+device = args.device or get_device()
 start = time.time()
 
 text = load_text()
