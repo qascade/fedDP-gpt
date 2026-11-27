@@ -2,7 +2,7 @@ import copy
 
 from dp import dp_train_steps
 from feddf import distill
-from train import evaluate, train_steps
+from train import evaluate, save_resume, train_steps
 
 
 def average(states, sizes):
@@ -15,12 +15,12 @@ def average(states, sizes):
 
 def run_federated(global_model, client_data, test_data, rounds, local_steps, lr, device,
                   server_data=None, distill_steps=0, distill_lr=1e-3, temperature=2.0,
-                  client_windows=None, noises=None):
+                  client_windows=None, noises=None,
+                  start_round=0, history=None, best_state=None, resume_file=None):
     sizes = [len(data) for data in client_data]
-    history = []
-    best_state = None
+    history = history or []
 
-    for r in range(rounds):
+    for r in range(start_round, rounds):
         client_models = []
         for k, data in enumerate(client_data):
             model = copy.deepcopy(global_model)
@@ -41,5 +41,7 @@ def run_federated(global_model, client_data, test_data, rounds, local_steps, lr,
         if loss == min(history):
             best_state = copy.deepcopy(global_model.state_dict())
         print(f"round {r + 1:2d}  test loss {loss:.4f}", flush=True)
+        if resume_file:
+            save_resume(resume_file, global_model, r, history, best_state)
 
     return history, best_state

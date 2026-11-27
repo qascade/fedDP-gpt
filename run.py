@@ -12,7 +12,7 @@ from data import build_vocab, decode, encode, load_text, split_by_speaker, split
 from dp import epsilon_spent, make_windows, noise_for_client
 from fedavg import run_federated
 from model import GPT
-from train import evaluate, get_device, train_steps
+from train import evaluate, get_device, save_resume, train_steps
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--method", choices=["central", "local", "fedavg", "feddf"], required=True)
@@ -28,6 +28,7 @@ parser.add_argument("--name", default=None)
 parser.add_argument("--device", default=None)
 parser.add_argument("--dropout", type=float, default=0.0)
 parser.add_argument("--epsilon", type=float, default=0.0)
+parser.add_argument("--resume", action="store_true", help="continue from the last finished round")
 args = parser.parse_args()
 
 name = args.name or f"{args.method}_{args.split}_seed{args.seed}"
@@ -55,22 +56,36 @@ print(f"untrained test loss {evaluate(model, test_data, device):.4f}")
 
 history = []
 best_state = None
+start_round = 0
+os.makedirs("checkpoints", exist_ok=True)
+resume_file = f"checkpoints/{name}_resume.pt"
+if args.resume and os.path.exists(resume_file):
+    saved = torch.load(resume_file, weights_only=False)
+    model.load_state_dict(saved["model"])
+    history = saved["history"]
+    best_state = saved["best_state"]
+    start_round = saved["round"] + 1
+    torch.set_rng_state(saved["rng"])
+    print(f"resuming after round {start_round}")
+
 if args.method == "central":
     pooled = torch.cat(client_data)
-    for r in range(args.rounds):
+    for r in range(start_round, args.rounds):
         train_steps(model, pooled, args.local_steps * len(client_data), args.lr, device)
         history.append(evaluate(model, test_data, device))
         if history[-1] == min(history):
             best_state = copy.deepcopy(model.state_dict())
         print(f"round {r + 1:2d}  test loss {history[-1]:.4f}", flush=True)
+        save_resume(resume_file, model, r, history, best_state)
 
 elif args.method == "local":
-    for r in range(args.rounds):
+    for r in range(start_round, args.rounds):
         train_steps(model, client_data[0], args.local_steps, args.lr, device)
         history.append(evaluate(model, test_data, device))
         if history[-1] == min(history):
             best_state = copy.deepcopy(model.state_dict())
         print(f"round {r + 1:2d}  test loss {history[-1]:.4f}", flush=True)
+        save_resume(resume_file, model, r, history, best_state)
 
 else:
     distill_steps = args.distill_steps if args.method == "feddf" else 0
@@ -85,7 +100,8 @@ else:
         print("epsilon per client", [round(e, 3) for e in epsilons])
     history, best_state = run_federated(model, client_data, test_data, args.rounds, args.local_steps, args.lr, device,
                             server_data, distill_steps, args.distill_lr, args.temperature,
-                            client_windows, noises)
+                            client_windows, noises,
+                            start_round, history, best_state, resume_file)
 
 torch.manual_seed(0)
 prompt = encode("ROMEO:\n", stoi).unsqueeze(0).to(device)
@@ -94,7 +110,6 @@ with torch.no_grad():
     sample = decode(model.generate(prompt, 400)[0].tolist(), itos)
 
 # Save the model from the round with the lowest test loss, which is what early stopping would keep.
-os.makedirs("checkpoints", exist_ok=True)
 torch.save(best_state, f"checkpoints/{name}.pt")
 torch.save(model.state_dict(), f"checkpoints/{name}_final.pt")
 

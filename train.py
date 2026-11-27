@@ -42,3 +42,13 @@ def evaluate(model, data, device):
             total += F.cross_entropy(logits.reshape(-1, logits.shape[-1]), targets.reshape(-1), reduction="sum").item()
     return total / (n * BLOCK_SIZE)
 
+
+def save_resume(path, model, round_index, history, best_state):
+    # Everything needed to continue a run after this round. A fresh optimizer is made every round, so none is saved.
+    torch.save({
+        "model": model.state_dict(),
+        "round": round_index,
+        "history": history,
+        "best_state": best_state,
+        "rng": torch.get_rng_state(),
+    }, path)
