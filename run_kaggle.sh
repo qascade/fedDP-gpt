@@ -34,3 +34,4 @@ run() {
 
 wait
 python plot.py
+python plot.py _dropout0.2
