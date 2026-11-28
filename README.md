@@ -1,6 +1,6 @@
 # fedDP-gpt
 
-Federated training of a small character-level GPT on Tiny Shakespare. Each of the 10 speakers with the most lines is a client. Compares FedAvg with FedDF (server-side ensemble distillation), and adds dropout and DP-SGD (Opacus).
+Federated training of a small character-level GPT on Tiny Shakespeare. Each of the 10 speakers with the most lines is a client. Compares FedAvg with FedDF (server-side ensemble distillation), and adds dropout and DP-SGD (Opacus).
 
 The model code is from Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT) / ["Let's build GPT"](https://www.youtube.com/watch?v=kCc8FmEb1nY) lecture.
 
@@ -58,6 +58,8 @@ Test loss is cross-entropy per character on held-out speeches (lower is better).
 ![loss curves with dropout](figures/loss_curves_dropout0.2.png)
 
 ![loss curves with DP](figures/loss_curves_privacy.png)
+
+Note: report.pdf was written with help from AI.
 
 ## References
 
